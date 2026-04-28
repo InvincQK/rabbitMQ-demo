@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RabbitMQ Exchange Demo Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0f0f1a;
+            --bg-secondary: #1a1a2e;
+            --bg-card: #16213e;
+            --bg-card-hover: #1a2744;
+            --border: #2a2a4a;
+            --text-primary: #e8e8f0;
+            --text-secondary: #8888aa;
+            --text-muted: #6666888;
+            --accent-blue: #4f8cff;
+            --accent-purple: #a855f7;
+            --accent-green: #22c55e;
+            --accent-orange: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-cyan: #06b6d4;
+            --accent-pink: #ec4899;
+            --glass-bg: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            --shadow-glow-blue: 0 0 40px rgba(79, 140, 255, 0.15);
+            --shadow-glow-purple: 0 0 40px rgba(168, 85, 247, 0.15);
+            --shadow-glow-green: 0 0 40px rgba(34, 197, 94, 0.15);
+            --shadow-glow-orange: 0 0 40px rgba(245, 158, 11, 0.15);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animated background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background:
+                radial-gradient(ellipse at 20% 50%, rgba(79, 140, 255, 0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(168, 85, 247, 0.06) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 80%, rgba(34, 197, 94, 0.05) 0%, transparent 50%);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+            animation: fadeInDown 0.8s ease;
+        }
+
+        .header h1 {
+            font-size: 2.8rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple), var(--accent-pink));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+            letter-spacing: -1px;
+        }
+
+        .header .subtitle {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            font-weight: 300;
+        }
+
+        .header .badge {
+            display: inline-block;
+            margin-top: 1rem;
+            padding: 0.4rem 1rem;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 50px;
+            font-size: 0.8rem;
+            color: var(--accent-cyan);
+            backdrop-filter: blur(10px);
+        }
+
+        /* Grid layout */
+        .exchange-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+        }
+
+        /* Exchange Card */
+        .exchange-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 2rem;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .exchange-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            border-radius: 20px 20px 0 0;
+        }
+
+        .exchange-card:hover {
+            transform: translateY(-4px);
+            border-color: transparent;
+        }
+
+        .exchange-card.direct::before {
+            background: linear-gradient(90deg, var(--accent-blue), var(--accent-cyan));
+        }
+
+        .exchange-card.direct:hover {
+            box-shadow: var(--shadow-glow-blue);
+            border-color: rgba(79, 140, 255, 0.3);
+        }
+
+        .exchange-card.fanout::before {
+            background: linear-gradient(90deg, var(--accent-green), var(--accent-cyan));
+        }
+
+        .exchange-card.fanout:hover {
+            box-shadow: var(--shadow-glow-green);
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .exchange-card.topic::before {
+            background: linear-gradient(90deg, var(--accent-purple), var(--accent-pink));
+        }
+
+        .exchange-card.topic:hover {
+            box-shadow: var(--shadow-glow-purple);
+            border-color: rgba(168, 85, 247, 0.3);
+        }
+
+        .exchange-card.headers::before {
+            background: linear-gradient(90deg, var(--accent-orange), var(--accent-red));
+        }
+
+        .exchange-card.headers:hover {
+            box-shadow: var(--shadow-glow-orange);
+            border-color: rgba(245, 158, 11, 0.3);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .card-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            flex-shrink: 0;
+        }
+
+        .direct .card-icon {
+            background: rgba(79, 140, 255, 0.15);
+        }
+
+        .fanout .card-icon {
+            background: rgba(34, 197, 94, 0.15);
+        }
+
+        .topic .card-icon {
+            background: rgba(168, 85, 247, 0.15);
+        }
+
+        .headers .card-icon {
+            background: rgba(245, 158, 11, 0.15);
+        }
+
+        .card-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+        }
+
+        .card-desc {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+            padding: 1rem;
+            background: var(--glass-bg);
+            border-radius: 12px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .card-desc code {
+            color: var(--accent-cyan);
+            background: rgba(6, 182, 212, 0.1);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+
+        /* Form elements */
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+            margin-bottom: 0.4rem;
+        }
+
+        .form-input,
+        .form-select {
+            width: 100%;
+            padding: 0.7rem 1rem;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+            outline: none;
+        }
+
+        .form-input:focus,
+        .form-select:focus {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.1);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.8rem;
+        }
+
+        .btn-send {
+            width: 100%;
+            padding: 0.8rem;
+            border: none;
+            border-radius: 12px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-top: 1rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-send::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            transition: width 0.5s, height 0.5s;
+        }
+
+        .btn-send:active::after {
+            width: 300px;
+            height: 300px;
+        }
+
+        .direct .btn-send {
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
+            color: white;
+        }
+
+        .fanout .btn-send {
+            background: linear-gradient(135deg, var(--accent-green), #10b981);
+            color: white;
+        }
+
+        .topic .btn-send {
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-pink));
+            color: white;
+        }
+
+        .headers .btn-send {
+            background: linear-gradient(135deg, var(--accent-orange), var(--accent-red));
+            color: white;
+        }
+
+        .btn-send:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn-send:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Response area */
+        .response-area {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.78rem;
+            line-height: 1.6;
+            max-height: 200px;
+            overflow-y: auto;
+            display: none;
+        }
+
+        .response-area.show {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .response-success {
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .response-error {
+            border-color: rgba(239, 68, 68, 0.3);
+        }
+
+        .response-area pre {
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        /* Diagram section */
+        .diagram-section {
+            margin-top: 2rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 2rem;
+            animation: fadeInUp 0.8s ease 0.4s both;
+        }
+
+        .diagram-section h2 {
+            font-size: 1.4rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+
+        .diagram-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+        }
+
+        .diagram-item {
+            padding: 1.5rem;
+            background: var(--bg-primary);
+            border-radius: 14px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .diagram-item h3 {
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .flow-diagram {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.72rem;
+            line-height: 1.8;
+            color: var(--text-secondary);
+        }
+
+        .flow-diagram .highlight {
+            color: var(--accent-cyan);
+        }
+
+        .flow-diagram .arrow {
+            color: var(--accent-purple);
+        }
+
+        .flow-diagram .queue {
+            color: var(--accent-green);
+        }
+
+        .flow-diagram .exchange {
+            color: var(--accent-orange);
+        }
+
+        /* Toast notification */
+        .toast-container {
+            position: fixed;
+            top: 1.5rem;
+            right: 1.5rem;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .toast {
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            backdrop-filter: blur(20px);
+            animation: slideInRight 0.4s ease, fadeOut 0.4s ease 3s forwards;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            max-width: 400px;
+        }
+
+        .toast-success {
+            background: rgba(34, 197, 94, 0.15);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            color: var(--accent-green);
+        }
+
+        .toast-error {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: var(--accent-red);
+        }
+
+        /* Headers chips */
+        .headers-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .header-chip {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.4rem 0.8rem;
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+            border-radius: 8px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .header-chip:hover {
+            background: rgba(245, 158, 11, 0.2);
+        }
+
+        .header-chip.active {
+            background: rgba(245, 158, 11, 0.25);
+            border-color: var(--accent-orange);
+        }
+
+        .header-chip .chip-key {
+            color: var(--accent-orange);
+            font-weight: 600;
+        }
+
+        .header-chip .chip-value {
+            color: var(--text-secondary);
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 10px;
+        }
+
+        /* Animations */
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(100px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        @keyframes fadeOut {
+            from {
+                opacity: 1;
+            }
+
+            to {
+                opacity: 0;
+            }
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+
+            .exchange-grid,
+            .diagram-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+        }
+
+        .exchange-card.error::before {
+            background: linear-gradient(90deg, #ef4444, #dc2626);
+        }
+
+        .exchange-card.error:hover {
+            box-shadow: 0 0 40px rgba(239, 68, 68, 0.15);
+            border-color: rgba(239, 68, 68, 0.3);
+        }
+
+        .error .card-icon {
+            background: rgba(239, 68, 68, 0.15);
+        }
+
+        .error .btn-send {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: white;
+        }
+
+        .error-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+
+        @media (max-width: 900px) {
+            .error-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .section-title {
+            font-size: 1.6rem;
+            font-weight: 800;
+            margin-top: 3rem;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            background: linear-gradient(135deg, var(--accent-red), var(--accent-orange));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .section-subtitle {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+        }
+
+        /* Stagger animation for cards */
+        .exchange-card:nth-child(1) {
+            animation: fadeInUp 0.6s ease 0.1s both;
+        }
+
+        .exchange-card:nth-child(2) {
+            animation: fadeInUp 0.6s ease 0.2s both;
+        }
+
+        .exchange-card:nth-child(3) {
+            animation: fadeInUp 0.6s ease 0.3s both;
+        }
+
+        .exchange-card:nth-child(4) {
+            animation: fadeInUp 0.6s ease 0.4s both;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="toast-container" id="toastContainer"></div>
+
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <h1>🐰 RabbitMQ Exchange Demo</h1>
+            <p class="subtitle">Demo tương tác tất cả 4 loại Exchange: Direct, Fanout, Topic, Headers</p>
+            <span class="badge">Spring Boot 4.0 + Spring AMQP</span>
+        </header>
+
+        <!-- Exchange Cards Grid -->
+        <div class="exchange-grid">
+
+            <!-- 1. Direct Exchange -->
+            <div class="exchange-card direct">
+                <div class="card-header">
+                    <div class="card-icon">🎯</div>
+                    <h2 class="card-title">Direct Exchange</h2>
+                </div>
+                <div class="card-desc">
+                    Route message tới queue có <code>routing key</code> <strong>khớp chính xác</strong>.
+                    Giống như gửi thư tới địa chỉ cụ thể — chỉ người nhận đúng mới nhận được.
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Routing Key (Queue đích)</label>
+                    <select class="form-select" id="directRoutingKey">
+                        <option value="order">🛒 order — Queue xử lý đơn hàng</option>
+                        <option value="payment">💳 payment — Queue xử lý thanh toán</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nội dung Message</label>
+                    <input type="text" class="form-input" id="directMessage"
+                        placeholder="Ví dụ: Đơn hàng #12345 đã được tạo" value="Đơn hàng #12345 đã được tạo">
+                </div>
+                <button class="btn-send" onclick="sendDirect()">
+                    <span>📤</span> Gửi Message (Direct)
+                </button>
+                <div class="response-area" id="directResponse">
+                    <pre></pre>
+                </div>
+            </div>
+
+            <!-- 2. Fanout Exchange -->
+            <div class="exchange-card fanout">
+                <div class="card-header">
+                    <div class="card-icon">📡</div>
+                    <h2 class="card-title">Fanout Exchange</h2>
+                </div>
+                <div class="card-desc">
+                    <strong>Broadcast</strong> message tới <strong>tất cả</strong> queue đã bind.
+                    <code>Routing key</code> bị <strong>bỏ qua hoàn toàn</strong>.
+                    Giống như loa phát thanh — mọi người đều nghe thấy cùng thông báo.
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nội dung Notification (gửi đồng thời tới Email, SMS, Push)</label>
+                    <input type="text" class="form-input" id="fanoutMessage"
+                        placeholder="Ví dụ: Hệ thống bảo trì lúc 2:00 AM"
+                        value="🔔 Hệ thống sẽ bảo trì lúc 2:00 AM ngày mai">
+                </div>
+                <button class="btn-send" onclick="sendFanout()">
+                    <span>📡</span> Broadcast Message (Fanout)
+                </button>
+                <div class="response-area" id="fanoutResponse">
+                    <pre></pre>
+                </div>
+            </div>
+
+            <!-- 3. Topic Exchange -->
+            <div class="exchange-card topic">
+                <div class="card-header">
+                    <div class="card-icon">🔀</div>
+                    <h2 class="card-title">Topic Exchange</h2>
+                </div>
+                <div class="card-desc">
+                    Route theo <strong>pattern</strong> trong routing key.
+                    <code>*</code> = khớp <strong>1 từ</strong>,
+                    <code>#</code> = khớp <strong>0+ từ</strong>.
+                    <br>Ví dụ: <code>log.error.order</code> khớp cả <code>log.#</code>, <code>log.error.*</code>,
+                    <code>log.*.order</code>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Severity (mức độ)</label>
+                        <select class="form-select" id="topicSeverity">
+                            <option value="info">ℹ️ info</option>
+                            <option value="warn">⚠️ warn</option>
+                            <option value="error" selected>🔴 error</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Module</label>
+                        <select class="form-select" id="topicModule">
+                            <option value="order" selected>📦 order</option>
+                            <option value="payment">💳 payment</option>
+                            <option value="user">👤 user</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Log Message</label>
+                    <input type="text" class="form-input" id="topicMessage"
+                        placeholder="Ví dụ: NullPointerException at OrderService.java:42"
+                        value="NullPointerException at OrderService.java:42">
+                </div>
+                <button class="btn-send" onclick="sendTopic()">
+                    <span>🔀</span> Gửi Log (Topic)
+                </button>
+                <div class="response-area" id="topicResponse">
+                    <pre></pre>
+                </div>
+            </div>
+
+            <!-- 4. Headers Exchange -->
+            <div class="exchange-card headers">
+                <div class="card-header">
+                    <div class="card-icon">📋</div>
+                    <h2 class="card-title">Headers Exchange</h2>
+                </div>
+                <div class="card-desc">
+                    Route dựa trên <strong>headers</strong> của message, <strong>không dùng routing key</strong>.
+                    <br><code>whereAll</code> = tất cả headers phải khớp (AND).
+                    <code>whereAny</code> = bất kỳ header nào khớp (OR).
+                </div>
+                <p class="form-label" style="margin-bottom: 0.5rem;">Chọn preset headers:</p>
+                <div class="headers-chips">
+                    <div class="header-chip active" onclick="setHeaders({'type':'report','format':'pdf'}, this)">
+                        <span class="chip-key">type:</span><span class="chip-value">report</span> +
+                        <span class="chip-key">format:</span><span class="chip-value">pdf</span>
+                    </div>
+                    <div class="header-chip" onclick="setHeaders({'type':'report','format':'excel'}, this)">
+                        <span class="chip-key">type:</span><span class="chip-value">report</span> +
+                        <span class="chip-key">format:</span><span class="chip-value">excel</span>
+                    </div>
+                    <div class="header-chip" onclick="setHeaders({'type':'invoice'}, this)">
+                        <span class="chip-key">type:</span><span class="chip-value">invoice</span>
+                    </div>
+                    <div class="header-chip" onclick="setHeaders({'format':'csv'}, this)">
+                        <span class="chip-key">format:</span><span class="chip-value">csv</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Custom Headers (JSON)</label>
+                    <input type="text" class="form-input" id="headersInput" value='{"type":"report","format":"pdf"}'>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nội dung Message</label>
+                    <input type="text" class="form-input" id="headersMessage"
+                        placeholder="Ví dụ: Bao cáo doanh thu Q1/2024" value="Báo cáo doanh thu Q1/2024">
+                </div>
+                <button class="btn-send" onclick="sendHeaders()">
+                    <span>📋</span> Gửi Message (Headers)
+                </button>
+                <div class="response-area" id="headersResponse">
+                    <pre></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- ERROR SCENARIOS SECTION -->
+        <!-- ═══════════════════════════════════════════ -->
+        <h2 class="section-title">⚠️ Error Handling Scenarios</h2>
+        <p class="section-subtitle">Demo các trường hợp lỗi phổ biến: Retry, Dead Letter Queue (DLQ), TTL, Queue
+            Overflow</p>
+
+        <div class="error-grid">
+            <!-- Error 1: Retry → DLQ -->
+            <div class="exchange-card error">
+                <div class="card-header">
+                    <div class="card-icon">🔄</div>
+                    <h2 class="card-title">Retry → DLQ</h2>
+                </div>
+                <div class="card-desc">
+                    Consumer <strong>cố tình throw exception</strong>. Message sẽ được
+                    <code>retry 3 lần</code>. Sau 3 lần vẫn lỗi →
+                    <strong>reject → Dead Letter Queue</strong>.
+                    <br><br>
+                    <em>👀 Xem console log để theo dõi quá trình retry!</em>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nội dung Message</label>
+                    <input type="text" class="form-input" id="retryMessage" value="Message này sẽ luôn lỗi khi xử lý!">
+                </div>
+                <button class="btn-send" onclick="sendRetry()">
+                    <span>🔄</span> Gửi Message (Retry Demo)
+                </button>
+                <div class="response-area" id="retryResponse">
+                    <pre></pre>
+                </div>
+            </div>
+
+            <!-- Error 2: TTL Expiration -->
+            <div class="exchange-card error">
+                <div class="card-header">
+                    <div class="card-icon">⏱️</div>
+                    <h2 class="card-title">TTL Expiration</h2>
+                </div>
+                <div class="card-desc">
+                    Message được gửi vào queue có <code>TTL = 10 giây</code>.
+                    Queue này <strong>không có consumer</strong> lắng nghe.
+                    Sau 10s → message tự động <strong>hết hạn → DLQ</strong>.
+                    <br><br>
+                    <em>👀 Đợi 10 giây và xem console log!</em>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nội dung Message</label>
+                    <input type="text" class="form-input" id="ttlMessage" value="Message này sẽ hết hạn sau 10 giây!">
+                </div>
+                <button class="btn-send" onclick="sendTtl()">
+                    <span>⏱️</span> Gửi Message (TTL 10s)
+                </button>
+                <div class="response-area" id="ttlResponse">
+                    <pre></pre>
+                </div>
+            </div>
+
+            <!-- Error 3: Queue Max Length -->
+            <div class="exchange-card error">
+                <div class="card-header">
+                    <div class="card-icon">📦</div>
+                    <h2 class="card-title">Queue Overflow</h2>
+                </div>
+                <div class="card-desc">
+                    Queue chỉ chứa tối đa <code>3 messages</code>.
+                    API sẽ gửi <strong>5 messages liên tục</strong>.
+                    Message thứ 4, 5 bị <strong>overflow → reject → DLQ</strong>.
+                    <br><br>
+                    <em>👀 Kiểm tra RabbitMQ Management UI!</em>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nội dung Message</label>
+                    <input type="text" class="form-input" id="maxLenMessage" value="Stress test message">
+                </div>
+                <button class="btn-send" onclick="sendMaxLength()">
+                    <span>📦</span> Gửi 5 Messages (Max 3)
+                </button>
+                <div class="response-area" id="maxLenResponse">
+                    <pre></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Architecture Diagram -->
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- MESSAGE LOST SECTION -->
+        <!-- ═══════════════════════════════════════════ -->
+        <h2 class="section-title"
+            style="background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue)); -webkit-background-clip: text; background-clip: text;">
+            👻 Message Lost — Publisher Confirms & Return Listener
+        </h2>
+        <p class="section-subtitle">Demo khi message không tới được Queue: sai routing key, exchange không tồn tại, và
+            cách RabbitMQ bảo vệ message</p>
+
+        <div class="error-grid">
+            <!-- Msg Lost 1: Valid Route -->
+            <div class="exchange-card" style="border-color: var(--border);">
+                <div class="card-header">
+                    <div class="card-icon" style="background: rgba(34,197,94,0.15);">✅</div>
+                    <h2 class="card-title">Valid Route (ACK)</h2>
+                </div>
+                <div class="card-desc">
+                    Exchange <strong>đúng</strong> + Routing Key <strong>đúng</strong>.
+                    <br>→ Broker gửi <code>ACK</code> xác nhận message đã vào Queue.
+                    <br><br>
+                    <em>Đây là trường hợp bình thường — so sánh với 2 kịch bản bên cạnh.</em>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nội dung Message</label>
+                    <input type="text" class="form-input" id="msgLostValidMsg" value="Message gửi đúng route!">
+                </div>
+                <button class="btn-send"
+                    style="background: linear-gradient(135deg, var(--accent-green), #10b981); color: white;"
+                    onclick="sendMsgLost('valid')">
+                    <span>✅</span> Gửi (Valid Route)
+                </button>
+                <div class="response-area" id="msgLostValidResponse">
+                    <pre></pre>
+                </div>
+            </div>
+
+            <!-- Msg Lost 2: Bad Routing Key -->
+            <div class="exchange-card" style="border-color: var(--border);">
+                <div class="card-header">
+                    <div class="card-icon" style="background: rgba(245,158,11,0.15);">🔙</div>
+                    <h2 class="card-title">Bad Key (RETURN)</h2>
+                </div>
+                <div class="card-desc">
+                    Exchange <strong>đúng</strong> + Routing Key <strong>SAI</strong>.
+                    <br>→ Broker <code>ACK</code> (Exchange nhận) nhưng <strong>RETURN</strong> message.
+                    <br><br>
+                    <em>Nhờ <code>mandatory=true</code> + Return Listener, Producer biết message bị trả lại.
+                        Nếu KHÔNG có → message <strong>mất hoàn toàn!</strong></em>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nội dung Message</label>
+                    <input type="text" class="form-input" id="msgLostBadKeyMsg" value="Message gửi sai routing key!">
+                </div>
+                <button class="btn-send"
+                    style="background: linear-gradient(135deg, var(--accent-orange), var(--accent-red)); color: white;"
+                    onclick="sendMsgLost('bad-key')">
+                    <span>🔙</span> Gửi (Bad Routing Key)
+                </button>
+                <div class="response-area" id="msgLostBadKeyResponse">
+                    <pre></pre>
+                </div>
+            </div>
+
+            <!-- Msg Lost 3: Bad Exchange -->
+            <div class="exchange-card" style="border-color: var(--border);">
+                <div class="card-header">
+                    <div class="card-icon" style="background: rgba(239,68,68,0.15);">❌</div>
+                    <h2 class="card-title">Bad Exchange (NACK)</h2>
+                </div>
+                <div class="card-desc">
+                    Exchange <strong>KHÔNG TỒN TẠI</strong>.
+                    <br>→ Broker gửi <code>NACK</code> — message bị mất hoàn toàn.
+                    <br><br>
+                    <em>Nhờ <code>Publisher Confirms</code>, Producer nhận NACK callback để biết
+                        message bị từ chối và xử lý (retry, alert...).</em>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nội dung Message</label>
+                    <input type="text" class="form-input" id="msgLostBadExchangeMsg" value="Message gửi sai exchange!">
+                </div>
+                <button class="btn-send" style="background: linear-gradient(135deg, #ef4444, #dc2626); color: white;"
+                    onclick="sendMsgLost('bad-exchange')">
+                    <span>❌</span> Gửi (Bad Exchange)
+                </button>
+                <div class="response-area" id="msgLostBadExchangeResponse">
+                    <pre></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- ADVANCED SCENARIOS SECTION -->
+        <!-- ═══════════════════════════════════════════ -->
+        <h2 class="section-title"
+            style="background: linear-gradient(135deg, #06b6d4, #8b5cf6); -webkit-background-clip: text; background-clip: text;">
+            🔬 Advanced Scenarios — QoS, Idempotency, Ordering
+        </h2>
+        <p class="section-subtitle">Demo các vấn đề phổ biến trong hệ thống phân tán: consumer quá tải, message trùng,
+            thứ tự bị đảo</p>
+
+        <div class="error-grid">
+            <!-- Prefetch / QoS -->
+            <div class="exchange-card" style="border-color: var(--border);">
+                <div class="card-header">
+                    <div class="card-icon" style="background: rgba(6,182,212,0.15);">🚰</div>
+                    <h2 class="card-title">Prefetch / QoS</h2>
+                </div>
+                <div class="card-desc">
+                    Gửi <strong>10 messages</strong> liên tục. Consumer xử lý <strong>chậm (2s/msg)</strong>.
+                    <br>Với <code>prefetch=3</code>: RabbitMQ chỉ gửi tối đa 3 msg chưa ACK.
+                    <br><br>
+                    <em>👀 Mở RabbitMQ Management UI → Queue → xem cột Unacked=3, Ready=7</em>
+                    <br>
+                    <em>⚡ Không có prefetch → Consumer nhận HẾT 10 msg → OOM risk!</em>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nội dung Message</label>
+                    <input type="text" class="form-input" id="prefetchMsg" value="Xử lý nặng (2 giây)">
+                </div>
+                <button class="btn-send" style="background: linear-gradient(135deg, #06b6d4, #0891b2); color: white;"
+                    onclick="sendPrefetch()">
+                    <span>🚰</span> Gửi 10 Messages
+                </button>
+                <div class="response-area" id="prefetchResponse">
+                    <pre></pre>
+                </div>
+            </div>
+
+            <!-- Idempotency -->
+            <div class="exchange-card" style="border-color: var(--border);">
+                <div class="card-header">
+                    <div class="card-icon" style="background: rgba(139,92,246,0.15);">🔂</div>
+                    <h2 class="card-title">Idempotency (Chống trùng)</h2>
+                </div>
+                <div class="card-desc">
+                    Gửi <strong>cùng 1 message (cùng ID) 3 lần</strong>.
+                    <br>Consumer chỉ xử lý <strong>lần đầu</strong>, 2 lần sau bị <strong>SKIP</strong>.
+                    <br><br>
+                    <em>Mô phỏng: Producer gửi msg, mạng đứt trước ACK → gửi lại → trùng.</em>
+                    <br>
+                    <em>Giải pháp: kiểm tra unique ID trước khi xử lý (Set/DB/Redis).</em>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nội dung Message</label>
+                    <input type="text" class="form-input" id="idempotentMsg" value="Thanh toán đơn hàng #12345">
+                </div>
+                <button class="btn-send" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: white;"
+                    onclick="sendIdempotent()">
+                    <span>🔂</span> Gửi Trùng 3 Lần
+                </button>
+                <div class="response-area" id="idempotentResponse">
+                    <pre></pre>
+                </div>
+            </div>
+
+            <!-- Message Ordering -->
+            <div class="exchange-card" style="border-color: var(--border);">
+                <div class="card-header">
+                    <div class="card-icon" style="background: rgba(236,72,153,0.15);">🔀</div>
+                    <h2 class="card-title">Message Ordering</h2>
+                </div>
+                <div class="card-desc">
+                    Gửi <strong>8 messages</strong> theo thứ tự 1→8.
+                    <br><strong>3 consumers</strong> xử lý song song (thời gian ngẫu nhiên 0-3s).
+                    <br><br>
+                    <em>→ Thứ tự hoàn thành bị <strong>ĐẢO LỘN</strong>! Xem console log.</em>
+                    <br>
+                    <em>FIFO chỉ đảm bảo khi: 1 Queue + 1 Consumer duy nhất.</em>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nội dung Message</label>
+                    <input type="text" class="form-input" id="orderingMsg" value="Step xử lý">
+                </div>
+                <button class="btn-send" style="background: linear-gradient(135deg, #ec4899, #db2777); color: white;"
+                    onclick="sendOrdering()">
+                    <span>🔀</span> Gửi 8 Messages (1→8)
+                </button>
+                <div class="response-area" id="orderingResponse">
+                    <pre></pre>
+                </div>
+            </div>
+        </div>
+
+        <div class="diagram-section">
+            <h2>📐 Kiến trúc Exchange Types</h2>
+            <div class="diagram-grid">
+                <div class="diagram-item">
+                    <h3>🎯 Direct Exchange</h3>
+                    <div class="flow-diagram">
+                        <span class="highlight">Producer</span> <span class="arrow">──►</span> <span
+                            class="exchange">[Direct Exchange]</span>
+                        │
+                        ├── <span class="highlight">routing_key=</span>"order" <span class="arrow">──►</span> <span
+                            class="queue">📥 Queue Order</span>
+                        │
+                        └── <span class="highlight">routing_key=</span>"payment" <span class="arrow">──►</span> <span
+                            class="queue">📥 Queue Payment</span>
+
+                        <em style="color:var(--text-muted)">✓ Exact match only</em>
+                    </div>
+                </div>
+
+                <div class="diagram-item">
+                    <h3>📡 Fanout Exchange</h3>
+                    <div class="flow-diagram">
+                        <span class="highlight">Producer</span> <span class="arrow">──►</span> <span
+                            class="exchange">[Fanout Exchange]</span>
+                        │
+                        ├── <span class="arrow">broadcast ──►</span> <span class="queue">📧 Queue Email</span>
+                        ├── <span class="arrow">broadcast ──►</span> <span class="queue">📱 Queue SMS</span>
+                        └── <span class="arrow">broadcast ──►</span> <span class="queue">🔔 Queue Push</span>
+
+                        <em style="color:var(--text-muted)">✓ Routing key ignored, all queues receive</em>
+                    </div>
+                </div>
+
+                <div class="diagram-item">
+                    <h3>🔀 Topic Exchange</h3>
+                    <div class="flow-diagram">
+                        <span class="highlight">Producer</span> <span class="arrow">──►</span> <span
+                            class="exchange">[Topic Exchange]</span>
+                        │ key = "log.error.order"
+                        │
+                        ├── <span class="highlight">log.#</span> <span class="arrow">──►</span> <span class="queue">📋
+                            All Logs</span> ✓
+                        ├── <span class="highlight">log.error.*</span> <span class="arrow">──►</span> <span
+                            class="queue">🔴 Error Logs</span> ✓
+                        └── <span class="highlight">log.*.order</span> <span class="arrow">──►</span> <span
+                            class="queue">📦 Order Logs</span> ✓
+
+                        <em style="color:var(--text-muted)">✓ * = 1 word, # = 0+ words</em>
+                    </div>
+                </div>
+
+                <div class="diagram-item">
+                    <h3>📋 Headers Exchange</h3>
+                    <div class="flow-diagram">
+                        <span class="highlight">Producer</span> <span class="arrow">──►</span> <span
+                            class="exchange">[Headers Exchange]</span>
+                        │ headers: {type:report, format:pdf}
+                        │
+                        ├── <span class="highlight">whereAll</span> (type AND format)
+                        │ <span class="arrow">──►</span> <span class="queue">📄 Queue PDF</span> ✓
+                        │
+                        └── <span class="highlight">whereAny</span> (type OR format)
+                        <span class="arrow">──►</span> <span class="queue">📊 Queue Any</span> ✓
+
+                        <em style="color:var(--text-muted)">✓ No routing key, matched by headers</em>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const BASE_URL = 'http://localhost:8080/api/rabbitmq';
+        let currentHeaders = { type: 'report', format: 'pdf' };
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.innerHTML = `${type === 'success' ? '✅' : '❌'} ${message}`;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3500);
+        }
+
+        function showResponse(elementId, data, isError = false) {
+            const area = document.getElementById(elementId);
+            area.classList.add('show');
+            area.classList.remove('response-success', 'response-error');
+            area.classList.add(isError ? 'response-error' : 'response-success');
+            area.querySelector('pre').textContent = JSON.stringify(data, null, 2);
+        }
+
+        function setHeaders(headers, chip) {
+            currentHeaders = headers;
+            document.getElementById('headersInput').value = JSON.stringify(headers);
+            document.querySelectorAll('.header-chip').forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+        }
+
+        async function sendRequest(url, options, responseId, successMsg) {
+            try {
+                const response = await fetch(url, options);
+                const data = await response.json();
+                showResponse(responseId, data);
+                showToast(successMsg);
+            } catch (error) {
+                showResponse(responseId, { error: error.message }, true);
+                showToast('Lỗi: ' + error.message, 'error');
+            }
+        }
+
+        async function sendDirect() {
+            const routingKey = document.getElementById('directRoutingKey').value;
+            const message = document.getElementById('directMessage').value;
+            const url = `${BASE_URL}/direct/${routingKey}?message=${encodeURIComponent(message)}`;
+
+            await sendRequest(url, { method: 'POST' }, 'directResponse',
+                `[Direct] Đã gửi tới queue "${routingKey}"`);
+        }
+
+        async function sendFanout() {
+            const message = document.getElementById('fanoutMessage').value;
+            const url = `${BASE_URL}/fanout?message=${encodeURIComponent(message)}`;
+
+            await sendRequest(url, { method: 'POST' }, 'fanoutResponse',
+                '[Fanout] Đã broadcast tới Email + SMS + Push');
+        }
+
+        async function sendTopic() {
+            const severity = document.getElementById('topicSeverity').value;
+            const module = document.getElementById('topicModule').value;
+            const message = document.getElementById('topicMessage').value;
+            const url = `${BASE_URL}/topic?severity=${severity}&module=${module}&message=${encodeURIComponent(message)}`;
+
+            await sendRequest(url, { method: 'POST' }, 'topicResponse',
+                `[Topic] Đã gửi log.${severity}.${module}`);
+        }
+
+        async function sendHeaders() {
+            const headersStr = document.getElementById('headersInput').value;
+            const message = document.getElementById('headersMessage').value;
+
+            let headers;
+            try {
+                headers = JSON.parse(headersStr);
+            } catch (e) {
+                showToast('Headers JSON không hợp lệ!', 'error');
+                return;
+            }
+
+            const url = `${BASE_URL}/headers?message=${encodeURIComponent(message)}`;
+            await sendRequest(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(headers)
+            }, 'headersResponse', `[Headers] Đã gửi với headers: ${headersStr}`);
+        }
+
+        // ══════════════════════════════════════════
+        // ERROR SCENARIO FUNCTIONS
+        // ══════════════════════════════════════════
+
+        async function sendRetry() {
+            const message = document.getElementById('retryMessage').value;
+            const url = `${BASE_URL}/error/retry?message=${encodeURIComponent(message)}`;
+            await sendRequest(url, { method: 'POST' }, 'retryResponse',
+                '[Retry] Đã gửi → xem console log để theo dõi retry!');
+        }
+
+        async function sendTtl() {
+            const message = document.getElementById('ttlMessage').value;
+            const url = `${BASE_URL}/error/ttl?message=${encodeURIComponent(message)}`;
+            await sendRequest(url, { method: 'POST' }, 'ttlResponse',
+                '[TTL] Đã gửi → message sẽ hết hạn sau 10 giây!');
+        }
+
+        async function sendMaxLength() {
+            const message = document.getElementById('maxLenMessage').value;
+            const url = `${BASE_URL}/error/max-length?message=${encodeURIComponent(message)}`;
+            await sendRequest(url, { method: 'POST' }, 'maxLenResponse',
+                '[Max-Length] Đã gửi 5 messages → queue chỉ chứa 3!');
+        }
+
+        // ══════════════════════════════════════════
+        // MESSAGE LOST FUNCTIONS
+        // ══════════════════════════════════════════
+
+        async function sendMsgLost(scenario) {
+            const inputIds = {
+                'valid': 'msgLostValidMsg',
+                'bad-key': 'msgLostBadKeyMsg',
+                'bad-exchange': 'msgLostBadExchangeMsg'
+            };
+            const responseIds = {
+                'valid': 'msgLostValidResponse',
+                'bad-key': 'msgLostBadKeyResponse',
+                'bad-exchange': 'msgLostBadExchangeResponse'
+            };
+            const toasts = {
+                'valid': '[Message Lost] Valid route → xem ACK response!',
+                'bad-key': '[Message Lost] Bad key → xem RETURN callback!',
+                'bad-exchange': '[Message Lost] Bad exchange → xem NACK response!'
+            };
+
+            const message = document.getElementById(inputIds[scenario]).value;
+            const url = `${BASE_URL}/error/msg-lost/${scenario}?message=${encodeURIComponent(message)}`;
+            await sendRequest(url, { method: 'POST' }, responseIds[scenario], toasts[scenario]);
+        }
+
+        // ══════════════════════════════════════════
+        // ADVANCED SCENARIO FUNCTIONS
+        // ══════════════════════════════════════════
+
+        async function sendPrefetch() {
+            const message = document.getElementById('prefetchMsg').value;
+            const url = `${BASE_URL}/advanced/prefetch?message=${encodeURIComponent(message)}`;
+            await sendRequest(url, { method: 'POST' }, 'prefetchResponse',
+                '[Prefetch] Đã gửi 10 messages → xem RabbitMQ UI: Unacked=3, Ready=7!');
+        }
+
+        async function sendIdempotent() {
+            const message = document.getElementById('idempotentMsg').value;
+            const url = `${BASE_URL}/advanced/idempotent?message=${encodeURIComponent(message)}`;
+            await sendRequest(url, { method: 'POST' }, 'idempotentResponse',
+                '[Idempotent] Đã gửi 3 lần cùng ID → xem console: 1 processed, 2 skipped!');
+        }
+
+        async function sendOrdering() {
+            const message = document.getElementById('orderingMsg').value;
+            const url = `${BASE_URL}/advanced/ordering?message=${encodeURIComponent(message)}`;
+            await sendRequest(url, { method: 'POST' }, 'orderingResponse',
+                '[Ordering] Đã gửi 8 messages → xem console: thứ tự hoàn thành bị đảo!');
+        }
+    </script>
+</body>
+
+</html>
